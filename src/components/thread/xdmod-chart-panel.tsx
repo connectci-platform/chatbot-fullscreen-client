@@ -27,6 +27,7 @@ import {
   type TableView,
   type XdmodItem,
 } from "@/lib/xdmod-table";
+import { WIDE_LAYOUT } from "@/hooks/useMediaQuery";
 import { useStreamContext } from "@/providers/Stream";
 import { useArtifact, useArtifactOpen } from "./artifact";
 import { loadedRows } from "@/lib/xdmod-table-cache";
@@ -400,16 +401,27 @@ export function XdmodChartPanel({
       latestAnswerHasXdmodItem(stream.messages),
     [stream.messages],
   );
+  // On a narrow layout the panel covers the conversation, so a chart arriving
+  // is announced and left to the Show chart chip instead of opening it.
+  const [announcement, setAnnouncement] = useState("");
   const shownKey = useRef<string | null>(null);
+  const firstLabel =
+    labels.get(latestTurn?.[0].key ?? "") ?? latestTurn?.[0].title;
   useEffect(() => {
     if (latestKey === shownKey.current) return;
     shownKey.current = latestKey;
     if (latestKey === null) {
+      setAnnouncement("");
       if (open) setOpen(false);
     } else if (owns) {
-      setOpen(true);
+      if (window.matchMedia(WIDE_LAYOUT).matches) {
+        setAnnouncement("");
+        setOpen(true);
+      } else {
+        setAnnouncement(`Chart ready: ${firstLabel}`);
+      }
     }
-  }, [latestKey, owns, open, setOpen]);
+  }, [latestKey, owns, open, setOpen, firstLabel]);
 
   // Closing hands focus back to what opened the panel: the Show chart chip
   // that was used, else the chip under the chart's answer.
@@ -452,43 +464,54 @@ export function XdmodChartPanel({
     return () => window.removeEventListener(SHOW_CHART, onShow);
   }, [latestKey, setOpen]);
 
-  if (!turn || !view) return null;
+  const live = (
+    <div
+      aria-live="polite"
+      className="sr-only"
+    >
+      {announcement}
+    </div>
+  );
+  if (!turn || !view) return live;
   return (
-    <Artifact title={labels.get(view.key) ?? view.title}>
-      <div className="flex h-full flex-col">
-        {/* Outside the keyed body, so switching keeps focus on the button. */}
-        {turn.length > 1 && (
-          <div className="px-4 pt-4 sm:px-6 sm:pt-6">
-            <ChartSwitcher
-              views={turn}
-              labels={labels}
-              selected={view.key}
-              onSelect={setSelected}
-            />
-          </div>
-        )}
-        {/* Keyed by the tool call, which stays put while the answer streams,
+    <>
+      {live}
+      <Artifact title={labels.get(view.key) ?? view.title}>
+        <div className="flex h-full flex-col">
+          {/* Outside the keyed body, so switching keeps focus on the button. */}
+          {turn.length > 1 && (
+            <div className="px-4 pt-4 sm:px-6 sm:pt-6">
+              <ChartSwitcher
+                views={turn}
+                labels={labels}
+                selected={view.key}
+                onSelect={setSelected}
+              />
+            </div>
+          )}
+          {/* Keyed by the tool call, which stays put while the answer streams,
             so the chart and the Chart/Table choice survive it. */}
-        {view.kind === "table" ? (
-          <TableBody
-            key={view.key}
-            view={view}
-            get={get}
-            questions={questions}
-            busy={stream.isLoading || awaitingCheck}
-            onAsk={onAsk}
-          />
-        ) : (
-          <ChartBody
-            key={view.key}
-            view={view}
-            questions={questions}
-            label={labels.get(view.key) ?? view.title}
-            busy={stream.isLoading || awaitingCheck}
-            onAsk={onAsk}
-          />
-        )}
-      </div>
-    </Artifact>
+          {view.kind === "table" ? (
+            <TableBody
+              key={view.key}
+              view={view}
+              get={get}
+              questions={questions}
+              busy={stream.isLoading || awaitingCheck}
+              onAsk={onAsk}
+            />
+          ) : (
+            <ChartBody
+              key={view.key}
+              view={view}
+              questions={questions}
+              label={labels.get(view.key) ?? view.title}
+              busy={stream.isLoading || awaitingCheck}
+              onAsk={onAsk}
+            />
+          )}
+        </div>
+      </Artifact>
+    </>
   );
 }
