@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Message } from "@langchain/langgraph-sdk";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { threadGet } from "@/lib/thread-attachments";
 import { useStreamContext } from "@/providers/Stream";
 import {
@@ -212,6 +212,71 @@ const ticks = (c: HTMLElement, axis: "x" | "y") =>
       `.recharts-${axis}Axis-tick-labels .recharts-cartesian-axis-tick-value`,
     ),
   ].map((t) => t.textContent);
+
+/** A window this wide, for the min-width media queries the app asks about. */
+function setViewport(width: number) {
+  window.matchMedia = ((query: string) => {
+    const min = /\(min-width:\s*(\d+)px\)/.exec(query);
+    return {
+      matches: min ? width >= Number(min[1]) : false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+  }) as unknown as typeof window.matchMedia;
+}
+
+describe("XdmodChartPanel on narrow and wide layouts", () => {
+  afterEach(() => setViewport(1280));
+
+  it("a chart arriving on a narrow layout doesn't open the panel, and the chip opens it", () => {
+    setViewport(800);
+    useMessages(turn(payload(), "only"));
+    render(
+      <>
+        <button
+          type="button"
+          data-chart-key="only"
+          onClick={() => showChart("only")}
+        >
+          Show chart
+        </button>
+        {tree()}
+      </>,
+    );
+    expect(screen.getByText("panel closed")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show chart" }));
+    expect(screen.getByText("panel open")).toBeTruthy();
+  });
+
+  it("a chart arriving on a wide layout opens the panel", () => {
+    setViewport(1024);
+    useMessages(turn(payload(), "only"));
+    render(tree());
+    expect(screen.getByText("panel open")).toBeTruthy();
+  });
+
+  it("on a narrow layout the arrival is announced once", () => {
+    setViewport(800);
+    const first = turn(payload(), "c1");
+    useMessages(first);
+    const { rerender } = render(tree());
+    const region = () => document.querySelector("[aria-live='polite']");
+    expect(region()?.textContent).toBe("Chart ready: CPU Hours: Total");
+    rerender(tree());
+    expect(region()?.textContent).toBe("Chart ready: CPU Hours: Total");
+    expect(document.querySelectorAll("[aria-live='polite']")).toHaveLength(1);
+  });
+
+  it("says nothing on a wide layout, where the panel opens beside the answer", () => {
+    setViewport(1280);
+    useMessages(turn(payload(), "only"));
+    render(tree());
+    expect(document.querySelector("[aria-live='polite']")?.textContent).toBe(
+      "",
+    );
+  });
+});
 
 describe("XdmodChartPanel", () => {
   it("shows nothing without a chart", () => {
