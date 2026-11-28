@@ -906,7 +906,7 @@ describe("XdmodChartPanel", () => {
     expect(within(table).queryByText("0")).toBeNull();
   });
 
-  it("draws at most ten series and says how many there were", () => {
+  it("draws at most eight series and says how many there were", () => {
     const series = Array.from({ length: 12 }, (_, i) => ({
       name: `R${String(i).padStart(2, "0")}`,
       points: [
@@ -924,10 +924,8 @@ describe("XdmodChartPanel", () => {
       ),
     );
     const { container } = render(tree());
-    expect(solidLines(container)).toHaveLength(10);
-    expect(
-      screen.getByText("Showing the top 10 of 12 resources."),
-    ).toBeTruthy();
+    expect(solidLines(container)).toHaveLength(8);
+    expect(screen.getByText("Showing the top 8 of 12 resources.")).toBeTruthy();
   });
 
   it("says how many XDMoD left out when it says", () => {

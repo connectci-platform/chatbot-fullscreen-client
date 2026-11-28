@@ -31,6 +31,9 @@ importers:
       '@access-ci/ui':
         specifier: 0.22.2
         version: 0.22.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@connectci/xdmod-charts':
+        specifier: ^0.2.0
+        version: 0.2.0
       '@langchain/core':
         specifier: ^1.4.1
         version: 1.4.1(openai@4.100.0(ws@8.22.0)(zod@4.6.7))(ws@8.22.0)
@@ -352,6 +355,9 @@ packages:
 
   '@cfworker/json-schema@4.1.6':
     resolution: {integrity: sha512-YzVGTHXf4bzlyAL5KAvHYCdNbbt6zM5cYkAgxqxQPDQM6aZ4ShIIN5yJ+6q7YeonnevxT8k/LmD2tJi/jOiKkg==}
+
+  '@connectci/xdmod-charts@0.2.0':
+    resolution: {integrity: sha512-cZYQDL2Z5HC/68izNmleQiN3AV5bt+R3oha2JIZu0Cy53Hz6E6+JNr4u3nJ8ZiWuRsubuYhLQ4zbGb+NrozLGA==}
 
   '@emnapi/core@2.0.0-beta.2':
     resolution: {integrity: sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A==}
@@ -4544,6 +4550,8 @@ snapshots:
       keyv: 5.6.0
 
   '@cfworker/json-schema@4.1.6': {}
+
+  '@connectci/xdmod-charts@0.2.0': {}
 
   '@emnapi/core@2.0.0-beta.2':
     dependencies:

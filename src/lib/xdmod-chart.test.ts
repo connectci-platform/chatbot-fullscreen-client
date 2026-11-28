@@ -5,6 +5,7 @@ import {
   chartViewsByMessage,
   latestAnswerHasChart,
   latestChartViews,
+  type ChartView,
 } from "./xdmod-chart";
 
 type Json = Record<string, unknown>;
@@ -591,6 +592,8 @@ describe("chartViewsByMessage", () => {
       ]);
       expect(v.series[1]).toEqual({
         name: "B",
+        color: expect.any(String),
+        darkColor: expect.any(String),
         points: [
           { start: "2026-01-01", value: 1 },
           { start: "2026-02-01", value: null },
@@ -643,41 +646,42 @@ describe("chartViewsByMessage", () => {
   });
 
   describe("warnings", () => {
+    const codes = (v: ChartView | null) =>
+      v!.caption.warnings.map((w) => w.code);
+
     it("flags waiting jobs not counted for an incomplete Jobs period", () => {
+      const waiting = view(payload({ last_period_incomplete: true }));
+      expect(waiting!.caption.incomplete).toBe(true);
+      expect(codes(waiting)).toContain("waiting-not-counted");
       expect(
-        view(payload({ last_period_incomplete: true }))!.caption,
-      ).toMatchObject({
-        incomplete: true,
-        warnings: expect.arrayContaining(["waiting-not-counted"]),
-      });
-      expect(
-        view(payload({ last_period_incomplete: true, realm: "Allocations" }))!
-          .caption.warnings,
+        codes(
+          view(payload({ last_period_incomplete: true, realm: "Allocations" })),
+        ),
       ).not.toContain("waiting-not-counted");
       expect(view(payload())!.caption.warnings).toEqual([]);
     });
 
     it("flags CPU hours across resources, but not SUs or ACEs, which XDMoD normalizes", () => {
-      expect(view(aggregate())!.caption.warnings).toContain(
+      expect(codes(view(aggregate()))).toContain(
         "not-comparable-across-resources",
       );
-      expect(
-        view(aggregate({ statistic: "avg_cpu_hours" }))!.caption.warnings,
-      ).toContain("not-comparable-across-resources");
+      expect(codes(view(aggregate({ statistic: "avg_cpu_hours" })))).toContain(
+        "not-comparable-across-resources",
+      );
       for (const statistic of ["total_su", "total_ace", "avg_su"]) {
-        expect(view(aggregate({ statistic }))!.caption.warnings).not.toContain(
+        expect(codes(view(aggregate({ statistic })))).not.toContain(
           "not-comparable-across-resources",
         );
       }
-      expect(
-        view(aggregate({ statistic: "job_count" }))!.caption.warnings,
-      ).not.toContain("not-comparable-across-resources");
+      expect(codes(view(aggregate({ statistic: "job_count" })))).not.toContain(
+        "not-comparable-across-resources",
+      );
     });
 
     it("flags means of jobs for avg_ statistics", () => {
-      expect(
-        view(payload({ statistic: "avg_cpu_hours" }))!.caption.warnings,
-      ).toContain("mean-of-jobs");
+      expect(codes(view(payload({ statistic: "avg_cpu_hours" })))).toContain(
+        "mean-of-jobs",
+      );
     });
   });
 });
