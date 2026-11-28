@@ -74,7 +74,11 @@ function cachedView(
   let view = byMessage.get(messageId);
   if (!view) {
     const zone = viewerZone();
-    view = { ...toView(chart, zone ? { viewerZone: zone } : {}), key, messageId };
+    view = {
+      ...toView(chart, zone ? { viewerZone: zone } : {}),
+      key,
+      messageId,
+    };
     byMessage.set(messageId, view);
   }
   return view;

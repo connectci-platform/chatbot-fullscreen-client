@@ -783,7 +783,10 @@ describe("parsing once per tool message", () => {
 describe("the viewer's time zone", () => {
   const viewerIn = (timeZone: string) => {
     const real = Intl.DateTimeFormat.prototype.resolvedOptions;
-    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (this: Intl.DateTimeFormat) {
+    vi.spyOn(
+      Intl.DateTimeFormat.prototype,
+      "resolvedOptions",
+    ).mockImplementation(function (this: Intl.DateTimeFormat) {
       return { ...real.call(this), timeZone };
     });
   };
@@ -794,7 +797,9 @@ describe("the viewer's time zone", () => {
   it("says the days are counted in the chart's zone when the viewer is elsewhere", () => {
     viewerIn("America/Los_Angeles");
     const v = view(payload({ time_basis: { zone: "America/New_York" } }));
-    expect(v!.caption.zoneNote).toBe("Days are counted in America/New_York time.");
+    expect(v!.caption.zoneNote).toBe(
+      "Days are counted in America/New_York time.",
+    );
   });
 
   it("says nothing of the zone when the viewer is in it", () => {
