@@ -9,12 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import {
-  chartFileName,
-  downloadChartCsv,
-  downloadChartPng,
-  shownCount,
-} from "@/lib/chart-export";
+import { chartFileName, shownCount } from "@connectci/xdmod-charts";
+import { downloadChartCsv, downloadChartPng } from "@/lib/chart-export";
 import { newestPanelStep } from "@/lib/software-comparison";
 import { getSuggestedQuestions } from "@/lib/suggested-questions";
 import { cn } from "@/lib/utils";

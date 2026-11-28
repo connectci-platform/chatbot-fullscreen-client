@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { formatPeriod } from "@/lib/chart-export";
+import { formatPeriod } from "@connectci/xdmod-charts";
 import { cn } from "@/lib/utils";
 import type { TableCell, TableColumn, TableView } from "@/lib/xdmod-table";
 import { formatNumber } from "./xdmod-chart";

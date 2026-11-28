@@ -1,10 +1,11 @@
 import type { Message } from "@langchain/langgraph-sdk";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   chartLabels,
   chartViewsByMessage,
   latestAnswerHasChart,
   latestChartViews,
+  type ChartView,
 } from "./xdmod-chart";
 
 type Json = Record<string, unknown>;
@@ -591,6 +592,8 @@ describe("chartViewsByMessage", () => {
       ]);
       expect(v.series[1]).toEqual({
         name: "B",
+        color: expect.any(String),
+        darkColor: expect.any(String),
         points: [
           { start: "2026-01-01", value: 1 },
           { start: "2026-02-01", value: null },
@@ -643,41 +646,42 @@ describe("chartViewsByMessage", () => {
   });
 
   describe("warnings", () => {
+    const codes = (v: ChartView | null) =>
+      v!.caption.warnings.map((w) => w.code);
+
     it("flags waiting jobs not counted for an incomplete Jobs period", () => {
+      const waiting = view(payload({ last_period_incomplete: true }));
+      expect(waiting!.caption.incomplete).toBe(true);
+      expect(codes(waiting)).toContain("waiting-not-counted");
       expect(
-        view(payload({ last_period_incomplete: true }))!.caption,
-      ).toMatchObject({
-        incomplete: true,
-        warnings: expect.arrayContaining(["waiting-not-counted"]),
-      });
-      expect(
-        view(payload({ last_period_incomplete: true, realm: "Allocations" }))!
-          .caption.warnings,
+        codes(
+          view(payload({ last_period_incomplete: true, realm: "Allocations" })),
+        ),
       ).not.toContain("waiting-not-counted");
       expect(view(payload())!.caption.warnings).toEqual([]);
     });
 
     it("flags CPU hours across resources, but not SUs or ACEs, which XDMoD normalizes", () => {
-      expect(view(aggregate())!.caption.warnings).toContain(
+      expect(codes(view(aggregate()))).toContain(
         "not-comparable-across-resources",
       );
-      expect(
-        view(aggregate({ statistic: "avg_cpu_hours" }))!.caption.warnings,
-      ).toContain("not-comparable-across-resources");
+      expect(codes(view(aggregate({ statistic: "avg_cpu_hours" })))).toContain(
+        "not-comparable-across-resources",
+      );
       for (const statistic of ["total_su", "total_ace", "avg_su"]) {
-        expect(view(aggregate({ statistic }))!.caption.warnings).not.toContain(
+        expect(codes(view(aggregate({ statistic })))).not.toContain(
           "not-comparable-across-resources",
         );
       }
-      expect(
-        view(aggregate({ statistic: "job_count" }))!.caption.warnings,
-      ).not.toContain("not-comparable-across-resources");
+      expect(codes(view(aggregate({ statistic: "job_count" })))).not.toContain(
+        "not-comparable-across-resources",
+      );
     });
 
     it("flags means of jobs for avg_ statistics", () => {
-      expect(
-        view(payload({ statistic: "avg_cpu_hours" }))!.caption.warnings,
-      ).toContain("mean-of-jobs");
+      expect(codes(view(payload({ statistic: "avg_cpu_hours" })))).toContain(
+        "mean-of-jobs",
+      );
     });
   });
 });
@@ -773,5 +777,34 @@ describe("parsing once per tool message", () => {
     )![0];
     expect(after).not.toBe(before);
     expect(after.messageId).toBe("a2");
+  });
+});
+
+describe("the viewer's time zone", () => {
+  const viewerIn = (timeZone: string) => {
+    const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+    vi.spyOn(
+      Intl.DateTimeFormat.prototype,
+      "resolvedOptions",
+    ).mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...real.call(this), timeZone };
+    });
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("says the days are counted in the chart's zone when the viewer is elsewhere", () => {
+    viewerIn("America/Los_Angeles");
+    const v = view(payload({ time_basis: { zone: "America/New_York" } }));
+    expect(v!.caption.zoneNote).toBe(
+      "Days are counted in America/New_York time.",
+    );
+  });
+
+  it("says nothing of the zone when the viewer is in it", () => {
+    viewerIn("America/New_York");
+    const v = view(payload({ time_basis: { zone: "America/New_York" } }));
+    expect(v!.caption.zoneNote).toBeUndefined();
   });
 });

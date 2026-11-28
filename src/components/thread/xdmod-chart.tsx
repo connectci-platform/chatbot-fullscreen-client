@@ -23,28 +23,12 @@ import {
   formatPeriod,
   periodContaining,
   periods,
-} from "@/lib/chart-export";
-import { chartSummary, type ChartView } from "@/lib/xdmod-chart";
+} from "@connectci/xdmod-charts";
+import type { ChartView } from "@/lib/xdmod-chart";
 
-/**
- * Categorical series colors, checked with the dataviz skill's palette
- * validator (light mode, white surface): every adjacent pair stays apart under
- * color-blind simulation. Slots 3-5 sit under 3:1 against white, so the chart
- * always has a legend and a table view. The colors are literal, not CSS
- * variables, because the PNG download draws the SVG on its own.
- */
-const SERIES_COLORS = [
-  "#2a78d6",
-  "#eb6834",
-  "#1baf7a",
-  "#eda100",
-  "#e87ba4",
-  "#008300",
-  "#6250d6",
-  "#e34948",
-  "#00879e",
-  "#9e5a1c",
-];
+// Series colours come from the view (the shared palette, assigned by name),
+// and are literal rather than CSS variables because the PNG download draws
+// the SVG on its own. Only the light-mode colour is drawn: the panel is white.
 
 // Text and chrome stay in neutral ink, never a series color.
 const TEXT = "#0b0b0b";
@@ -57,18 +41,6 @@ const TICK = { fill: MUTED, fontSize: 12 };
 const FALLBACK_WIDTH = 340;
 const LINE_HEIGHT = 260;
 const LABEL_CHARS = 18;
-
-/**
- * Each series' color, by name in sorted order, so a resource keeps its color
- * however XDMoD ranks it. A view holds at most MAX_SERIES (the palette's
- * size), so no two series share a color.
- */
-function seriesColors(names: string[]): Map<string, string> {
-  const sorted = [...new Set(names)].sort((a, b) => a.localeCompare(b));
-  return new Map(
-    sorted.map((name, i) => [name, SERIES_COLORS[i % SERIES_COLORS.length]]),
-  );
-}
 
 const NUMBER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 // Small averages (0.004 hours) would round to 0 at two decimals.
@@ -243,7 +215,6 @@ function ticksFor(values: (number | null)[]) {
 
 function TimeChart({ view, width }: { view: ChartView; width: number }) {
   const { rows, dashed } = lineRows(view);
-  const colors = seriesColors(view.series.map((s) => s.name));
   const unit = view.caption.unit;
   const tickValue = ticksFor(
     view.series.flatMap((s) => s.points.map((p) => p.value)),
@@ -296,7 +267,7 @@ function TimeChart({ view, width }: { view: ChartView; width: number }) {
         cursor={{ stroke: AXIS }}
       />
       {view.series.flatMap((s, i) => {
-        const color = colors.get(s.name)!;
+        const color = s.color;
         const isolated = isolatedPoints(
           rows.map((_, p) => s.points[p]?.value ?? null),
         );
@@ -352,7 +323,7 @@ function TimeChart({ view, width }: { view: ChartView; width: number }) {
 function BarsChart({ view, width }: { view: ChartView; width: number }) {
   const across = view.kind === "bar-ranked";
   const tickValue = ticksFor(view.bars.map((b) => b.value));
-  const color = SERIES_COLORS[0];
+  const color = view.bars[0]?.color;
   const tooltip = (
     <Tooltip
       content={(props) => (
@@ -457,8 +428,7 @@ const longest = (view: ChartView) =>
 /** The legend entries a chart draws, in the view's order. */
 export function chartLegend(view: ChartView) {
   if (view.kind !== "line" || view.series.length < 2) return [];
-  const colors = seriesColors(view.series.map((s) => s.name));
-  return view.series.map((s) => ({ name: s.name, color: colors.get(s.name)! }));
+  return view.series.map((s) => ({ name: s.name, color: s.color }));
 }
 
 /**
@@ -500,7 +470,7 @@ export const XdmodChart = memo(function XdmodChart({
       )}
       <div
         role="img"
-        aria-label={chartSummary(view)}
+        aria-label={view.summary}
       >
         {view.kind === "line" ? (
           <TimeChart
@@ -532,7 +502,7 @@ export function ChartCaption({
     <div className="flex flex-col gap-1 text-sm">
       {lines.map((line, i) => (
         <p
-          key={line}
+          key={`${i}:${line}`}
           className={i === 0 ? undefined : "text-muted-foreground"}
         >
           {line}
