@@ -126,7 +126,10 @@ describe("every shared fixture renders by the rules", () => {
           `.recharts-${ranked ? "x" : "y"}Axis-tick-labels .recharts-cartesian-axis-tick-value`,
         ),
       ].filter((t) => t.textContent === "0");
-      expect(zeroTicks).toHaveLength(1);
+      expect(
+        zeroTicks,
+        "the value axis must have a 0 tick, so bars can be seen to start at zero",
+      ).toHaveLength(1);
       const zero = num(zeroTicks[0], ranked ? "x" : "y");
       for (const b of bars) {
         const edge = ranked ? num(b, "x") : num(b, "y") + num(b, "height");
