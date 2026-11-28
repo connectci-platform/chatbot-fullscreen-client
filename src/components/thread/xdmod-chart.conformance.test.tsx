@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { cleanup, render } from "@testing-library/react";
 import type { Message } from "@langchain/langgraph-sdk";
 import {
@@ -8,7 +9,7 @@ import {
   isChartWorthy,
   parsePayload,
 } from "@connectci/xdmod-charts";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { chartViewsByMessage } from "@/lib/xdmod-chart";
 import { ChartCaption, XdmodChart } from "./xdmod-chart";
 
@@ -32,7 +33,10 @@ function viewsOf(chart: unknown) {
 // The package exposes only its entry point, so its shared fixtures are read
 // from disk. Each one's `expected` is a payload every client must draw by the
 // same rules.
-const FIXTURES = path.resolve("node_modules/@connectci/xdmod-charts/fixtures");
+const FIXTURES = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../node_modules/@connectci/xdmod-charts/fixtures",
+);
 const fixtures = readdirSync(FIXTURES)
   .filter((f) => f.endsWith(".json"))
   .sort()
@@ -108,18 +112,25 @@ describe("every shared fixture renders by the rules", () => {
       expect(paths.length).toBeGreaterThanOrEqual(view.series.length);
     } else {
       const bars = rects(container);
-      const named = view.bars.filter((b) => b.value !== null);
-      expect(bars.length).toBeGreaterThanOrEqual(named.length > 0 ? 1 : 0);
+      // Recharts draws nothing for a zero-width bar.
+      expect(bars).toHaveLength(
+        view.bars.filter((b) => b.value !== null && b.value !== 0).length,
+      );
 
-      // Bars start at the zero baseline: all share one edge.
-      if (view.kind === "bar-ranked") {
-        const lefts = new Set(bars.map((b) => num(b, "x")));
-        expect(lefts.size).toBeLessThanOrEqual(1);
-      } else {
-        const bottoms = new Set(
-          bars.map((b) => Math.round((num(b, "y") + num(b, "height")) * 100)),
-        );
-        expect(bottoms.size).toBeLessThanOrEqual(1);
+      // Bars start at zero: the edge they share is where the value axis's
+      // "0" tick sits, not just any common baseline (a truncated axis would
+      // also give bars one shared edge).
+      const ranked = view.kind === "bar-ranked";
+      const zeroTicks = [
+        ...container.querySelectorAll(
+          `.recharts-${ranked ? "x" : "y"}Axis-tick-labels .recharts-cartesian-axis-tick-value`,
+        ),
+      ].filter((t) => t.textContent === "0");
+      expect(zeroTicks).toHaveLength(1);
+      const zero = num(zeroTicks[0], ranked ? "x" : "y");
+      for (const b of bars) {
+        const edge = ranked ? num(b, "x") : num(b, "y") + num(b, "height");
+        expect(Math.abs(edge - zero)).toBeLessThanOrEqual(1);
       }
 
       // Ordered buckets keep the payload's order.
@@ -189,5 +200,23 @@ describe("beyond the fixtures", () => {
       />,
     );
     expect(container.textContent).toContain("A producer's own wording.");
+  });
+
+  it("keeps every caption line when two warnings share their text", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const same = { code: "mean-of-jobs", text: "The same words twice." };
+    const [view] = viewsOf({ ...timeseries!, warnings: [same, { ...same }] });
+    const { container } = render(
+      <ChartCaption
+        view={view}
+        shown={view.series.length}
+      />,
+    );
+    const hits = [...container.querySelectorAll("p")].filter(
+      (p) => p.textContent === same.text,
+    );
+    expect(hits).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 });

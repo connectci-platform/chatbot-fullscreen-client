@@ -502,7 +502,7 @@ export function ChartCaption({
     <div className="flex flex-col gap-1 text-sm">
       {lines.map((line, i) => (
         <p
-          key={line}
+          key={`${i}:${line}`}
           className={i === 0 ? undefined : "text-muted-foreground"}
         >
           {line}
