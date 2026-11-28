@@ -45,6 +45,15 @@ function chartOf(message: Message): ChartPayload | null {
   return hit?.worthy ? hit.chart : null;
 }
 
+/** The browser's time zone, so a chart counted in another zone says so; undefined when unknown. */
+function viewerZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Views by tool message and the AI message they sit under, so the same
  * message gives back the same view object and a memoized chart doesn't redraw.
@@ -64,7 +73,8 @@ function cachedView(
   }
   let view = byMessage.get(messageId);
   if (!view) {
-    view = { ...toView(chart), key, messageId };
+    const zone = viewerZone();
+    view = { ...toView(chart, zone ? { viewerZone: zone } : {}), key, messageId };
     byMessage.set(messageId, view);
   }
   return view;

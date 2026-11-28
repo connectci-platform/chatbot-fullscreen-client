@@ -1,5 +1,5 @@
 import type { Message } from "@langchain/langgraph-sdk";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   chartLabels,
   chartViewsByMessage,
@@ -777,5 +777,29 @@ describe("parsing once per tool message", () => {
     )![0];
     expect(after).not.toBe(before);
     expect(after.messageId).toBe("a2");
+  });
+});
+
+describe("the viewer's time zone", () => {
+  const viewerIn = (timeZone: string) => {
+    const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...real.call(this), timeZone };
+    });
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("says the days are counted in the chart's zone when the viewer is elsewhere", () => {
+    viewerIn("America/Los_Angeles");
+    const v = view(payload({ time_basis: { zone: "America/New_York" } }));
+    expect(v!.caption.zoneNote).toBe("Days are counted in America/New_York time.");
+  });
+
+  it("says nothing of the zone when the viewer is in it", () => {
+    viewerIn("America/New_York");
+    const v = view(payload({ time_basis: { zone: "America/New_York" } }));
+    expect(v!.caption.zoneNote).toBeUndefined();
   });
 });
